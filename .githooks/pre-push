@@ -1,0 +1,12 @@
+#!/bin/sh
+# Blocks `git push` (by humans or agents) unless the quality gate passes:
+# Google format check + unit tests + 90% line/branch coverage (`mvn verify`).
+# Enabled with: git config core.hooksPath .githooks  (Claude Code does it on session start).
+root="$(git rev-parse --show-toplevel)"
+echo "pre-push: running quality gate (scripts/mvn.sh verify)..." >&2
+if ! log="$(bash "$root/scripts/mvn.sh" -B -q verify 2>&1)"; then
+  printf '%s\n' "$log" | grep -E 'ERROR|FAIL|violat|Tests run:.*Fail' | head -40 >&2
+  echo "pre-push: quality gate FAILED - push blocked. Fix the build, then push again." >&2
+  exit 1
+fi
+echo "pre-push: quality gate passed." >&2

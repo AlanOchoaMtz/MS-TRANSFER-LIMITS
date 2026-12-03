@@ -1,0 +1,295 @@
+openapi: 3.0.3
+info:
+  title: MS-TRANSFER-LIMITS
+  version: 1.0.0
+  description: |
+    Decides whether a transfer can be made according to the account limits and records the daily
+    consumption. Each account has, per channel, a per-operation limit and a daily limit. A transfer
+    is approved only if it exceeds neither. Amounts are in MXN. Errors follow RFC 9457.
+
+    **Demo data** (loaded by `docker compose up`; pick it from the *Examples* dropdowns):
+
+    | Account | Channel | Per operation | Daily | Used today |
+    |---|---|---|---|---|
+    | 1000000001 | MOBILE_APP / WEB / BRANCH | 5,000 / 10,000 / 100,000 | 20,000 / 50,000 / 200,000 | 0 |
+    | 1000000002 | WEB | 5,000 | 10,000 | 9,500 |
+    | 1000000003 | MOBILE_APP | 500 | 3,000 | 0 |
+    | 1000000004 | BRANCH / WEB | 2,000 / 2,000 | 2,000 / 8,000 | 2,000 / 1,500 |
+    | 1000000005 | WEB / BRANCH | 500,000 / 1,000,000 | 2,000,000 / 5,000,000 | 0 |
+    | 9999999999 | none | | | |
+
+paths:
+  /api/v1/accounts/{accountId}/limits:
+    get:
+      tags: [TransferLimits]
+      operationId: getAccountLimits
+      summary: Limits and today's consumption per channel
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: Limits with today's consumption.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountLimitsResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/accounts/{accountId}/limits/{channelId}:
+    put:
+      tags: [TransferLimits]
+      operationId: updateChannelLimit
+      summary: Create or replace the limits of one channel
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Channel'
+          example: WEB
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateChannelLimitRequest'
+            examples:
+              standard:
+                summary: Per operation 5,000 / daily 10,000
+                value: {perOperationLimit: 5000.00, dailyLimit: 10000.00}
+              raiseExhausted:
+                summary: 1000000004 BRANCH -> daily 5,000 (frees 3,000 for today)
+                value: {perOperationLimit: 2000.00, dailyLimit: 5000.00}
+              invalidPerOperation:
+                summary: Per operation above daily -> 400
+                value: {perOperationLimit: 20000.00, dailyLimit: 10000.00}
+      responses:
+        '200':
+          description: Limits stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelLimitStatus'
+        '400':
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/accounts/{accountId}/transfer-validations:
+    post:
+      tags: [TransferLimits]
+      operationId: validateTransfer
+      summary: Validate a transfer and consume the daily limit
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferValidationRequest'
+            examples:
+              approve:
+                summary: 1000000001 WEB 7,500 -> 200 approved
+                value: {channel: WEB, amount: 7500.00}
+              exactRemaining:
+                summary: 1000000002 WEB 500 -> 200 (uses exactly what is left)
+                value: {channel: WEB, amount: 500.00}
+              dailyExceeded:
+                summary: 1000000002 WEB 600 -> 422 daily limit
+                value: {channel: WEB, amount: 600.00}
+              perOperationExceeded:
+                summary: 1000000003 MOBILE_APP 800 -> 422 per-operation limit
+                value: {channel: MOBILE_APP, amount: 800.00}
+              exhausted:
+                summary: 1000000004 BRANCH 0.01 -> 422 (daily limit used up)
+                value: {channel: BRANCH, amount: 0.01}
+              corporate:
+                summary: 1000000005 BRANCH 750,000 -> 200 approved
+                value: {channel: BRANCH, amount: 750000.00}
+              tooManyDecimals:
+                summary: Any account, 3 decimals -> 400
+                value: {channel: WEB, amount: 10.123}
+              channelNotConfigured:
+                summary: 1000000003 WEB -> 404 (only MOBILE_APP configured)
+                value: {channel: WEB, amount: 10.00}
+      responses:
+        '200':
+          description: Approved; the amount was added to today's consumption.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferValidationResponse'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+
+  # Served by Spring Boot Actuator (not by TransferLimitsController); documented here so the
+  # contract covers every required endpoint. Its generated HealthApi interface is not implemented.
+  /actuator/health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Microservice health (includes the database connection)
+      responses:
+        '200':
+          description: Service is UP.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example: {status: UP, groups: [liveness, readiness]}
+        '503':
+          description: Service or a dependency (e.g. PostgreSQL) is DOWN.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example: {status: DOWN}
+
+components:
+  parameters:
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9]{1,34}$'
+      examples:
+        allChannels:
+          summary: 1000000001 - all channels, nothing used
+          value: '1000000001'
+        almostExhausted:
+          summary: 1000000002 - WEB 9,500 of 10,000 used
+          value: '1000000002'
+        lowPerOperation:
+          summary: 1000000003 - MOBILE_APP per operation 500
+          value: '1000000003'
+        exhausted:
+          summary: 1000000004 - BRANCH used up, WEB free
+          value: '1000000004'
+        corporate:
+          summary: 1000000005 - high limits
+          value: '1000000005'
+        noLimits:
+          summary: 9999999999 - no limits (404)
+          value: '9999999999'
+
+  responses:
+    Problem:
+      description: RFC 9457 problem (400 invalid request, 404 no limits, 422 limit exceeded).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Channel:
+      type: string
+      enum: [MOBILE_APP, WEB, BRANCH]
+
+    Amount:
+      type: number
+      minimum: 0
+      exclusiveMinimum: true
+      maximum: 999999999999.99
+
+    UpdateChannelLimitRequest:
+      type: object
+      required: [perOperationLimit, dailyLimit]
+      properties:
+        perOperationLimit:
+          $ref: '#/components/schemas/Amount'
+        dailyLimit:
+          $ref: '#/components/schemas/Amount'
+
+    ChannelLimitStatus:
+      type: object
+      required: [channel, perOperationLimit, dailyLimit, consumedToday, remainingToday]
+      properties:
+        channel:
+          $ref: '#/components/schemas/Channel'
+        perOperationLimit:
+          type: number
+        dailyLimit:
+          type: number
+        consumedToday:
+          type: number
+        remainingToday:
+          type: number
+
+    AccountLimitsResponse:
+      type: object
+      required: [accountId, date, channels]
+      properties:
+        accountId:
+          type: string
+        date:
+          type: string
+          format: date
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelLimitStatus'
+
+    TransferValidationRequest:
+      type: object
+      required: [channel, amount]
+      properties:
+        channel:
+          $ref: '#/components/schemas/Channel'
+        amount:
+          $ref: '#/components/schemas/Amount'
+
+    TransferValidationResponse:
+      type: object
+      required: [approved, channel, amount, consumedToday, remainingToday]
+      properties:
+        approved:
+          type: boolean
+        channel:
+          $ref: '#/components/schemas/Channel'
+        amount:
+          type: number
+        consumedToday:
+          type: number
+        remainingToday:
+          type: number
+
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN, OUT_OF_SERVICE, UNKNOWN]
+        groups:
+          type: array
+          items:
+            type: string
+
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum: [VALIDATION_ERROR, LIMITS_NOT_FOUND, PER_OPERATION_LIMIT_EXCEEDED, DAILY_LIMIT_EXCEEDED, UNSUPPORTED_REQUEST, INTERNAL_ERROR]
+        traceId:
+          type: string

@@ -1,0 +1,8 @@
+# Normalize line endings so scripts run identically on Windows, macOS, Linux and containers.
+* text=auto eol=lf
+
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.jar binary
+*.png binary

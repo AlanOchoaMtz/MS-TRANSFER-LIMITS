@@ -1,0 +1,35 @@
+# Single configuration for every environment: anything environment-specific comes from env vars
+# (defaults target a local PostgreSQL). Traces go to the standard OTEL_EXPORTER_OTLP_ENDPOINT
+# (base URL, default http://localhost:4318).
+spring:
+  application:
+    name: ms-transfer-limits
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/transfer_limits}
+    username: ${DB_USER:transfer_limits}
+    password: ${DB_PASSWORD:transfer_limits}
+  flyway:
+    placeholders:
+      timezone: ${transfer-limits.time-zone} # Used by the demo data to compute "today".
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # Flyway owns the schema; Hibernate only checks the mapping.
+
+# Swagger UI at /swagger-ui.html renders the contract file as-is (the contract is the source of
+# truth). api-docs must stay enabled: springdoc only activates Swagger UI on top of it.
+springdoc:
+  swagger-ui:
+    url: /openapi/ms-transfer-limits.yaml
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false # Only traces are exported (requirement); avoids pushing metrics to Jaeger.
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+
+transfer-limits:
+  time-zone: ${TRANSFER_LIMITS_TIME_ZONE:America/Mexico_City}
