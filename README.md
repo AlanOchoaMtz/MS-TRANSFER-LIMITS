@@ -11,6 +11,46 @@ OpenAPI 3 (contract-first) · RFC 9457 errors · Docker.
 
 ## Quick start
 
+### Run on a new computer
+
+**Prerequisites:** Git and Docker (Docker Desktop on Windows/macOS, Docker Engine with Compose v2
+on Linux), running, with internet access for the first build. No Java, Maven or Node needed.
+
+```bash
+git clone https://github.com/AlanOchoaMtz/MS-TRANSFER-LIMITS.git
+cd MS-TRANSFER-LIMITS
+```
+
+Then **one command** starts the UI, the API, PostgreSQL (with demo data) and Jaeger:
+
+| OS | Command |
+|---|---|
+| Windows (PowerShell) | `powershell -ExecutionPolicy Bypass -File .\start.ps1` |
+| macOS / Linux / Git Bash | `./start.sh` |
+| Any (plain Docker) | `docker compose up --build` |
+
+The scripts check that Docker is running, build and start everything, wait until the API is
+healthy, print the URLs and open the UI (`-NoBrowser` / `--no-browser` to skip). The first run
+takes a few minutes (downloads images and dependencies); later runs are fast.
+
+**Ports already in use?** Override any host port (defaults below), or copy `.env.example` to `.env`:
+
+```bash
+UI_PORT=3100 API_PORT=8180 JAEGER_PORT=16786 ./start.sh           # macOS / Linux
+$env:UI_PORT=3100; powershell -ExecutionPolicy Bypass -File .\start.ps1   # Windows
+```
+
+**Stop:** `docker compose down` (the next start recreates the database with fresh demo data).
+
+| Problem | Fix |
+|---|---|
+| `Docker is installed but not running` | Start Docker Desktop (or the docker service) and retry |
+| `port is already allocated` | Use `UI_PORT` / `API_PORT` / `JAEGER_PORT` as above |
+| PowerShell says scripts are disabled | Use the `-ExecutionPolicy Bypass` form shown above |
+| API not healthy | The script prints the API logs; `docker compose logs app` shows the rest |
+
+### Without the scripts
+
 Only **Docker** is required (Maven and JDK 25 run inside the image build):
 
 ```bash
@@ -19,6 +59,7 @@ docker compose up --build
 
 | What | URL |
 |---|---|
+| **Test UI** (React) | http://localhost:3000 |
 | Swagger UI (pre-filled with demo data) | http://localhost:8080/swagger-ui.html |
 | OpenAPI 3 contract | http://localhost:8080/openapi/ms-transfer-limits.yaml |
 | Health | http://localhost:8080/actuator/health |
@@ -58,6 +99,18 @@ curl -X POST localhost:8080/api/v1/accounts/1000000002/transfer-validations \
 {"type":"urn:problem-type:daily-limit-exceeded","title":"Daily limit exceeded","status":422,
  "detail":"Transfer of 600.00 MXN exceeds the WEB daily limit of 10000.00 MXN; remaining today: 500.00 MXN.",
  "code":"DAILY_LIMIT_EXCEEDED","traceId":"15ced8a53e8609a0dcc265a671bdd0a2"}
+```
+
+### Test UI
+
+A one-page React app (`frontend/`, JavaScript, Tailwind CSS, **Axios** for every call) to exercise
+the service: search an account by ID, see its `AccountLimitsResponse` per channel, edit or add a
+channel's limits in a modal (PUT), and validate transfers (POST). API errors are shown with their
+RFC 9457 `title`, `detail`, `code` and `traceId`. In Docker, nginx serves it and proxies `/api` to
+the service, so the backend needs no CORS. For development with hot reload (Node 22.12+):
+
+```bash
+cd frontend && npm install && npm run dev   # http://localhost:3000, /api proxied to :8080
 ```
 
 ## How each requirement is met

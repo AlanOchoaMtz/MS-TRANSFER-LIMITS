@@ -14,7 +14,8 @@ Apache Commons Text, springdoc (Swagger UI), JUnit 5 + Mockito, JaCoCo, Spotless
 | Quality gate (format + tests + 90% coverage) | `scripts/mvn.sh -B -q verify` |
 | Format code (Google style) | `scripts/mvn.sh -B -q spotless:apply` |
 | Compile / regenerate API from contract | `scripts/mvn.sh -B -q compile` |
-| Run everything (app, PostgreSQL, Jaeger, demo data) | `docker compose up --build -d` |
+| Run everything (UI, app, PostgreSQL, Jaeger, demo data) | `./start.sh --no-browser` or `docker compose up --build -d` |
+| Change host ports | `UI_PORT`, `API_PORT`, `JAEGER_PORT` env vars or `.env` (see `.env.example`) |
 
 `scripts/mvn.sh` uses a local JDK 25 if present, otherwise Docker. Prefer it over `./mvnw`.
 
@@ -26,6 +27,8 @@ Apache Commons Text, springdoc (Swagger UI), JUnit 5 + Mockito, JaCoCo, Spotless
 - `error/ErrorCode` - every error: HTTP status, RFC 9457 title, Commons Text message template.
 - `error/ApiExceptionHandler` - renders all errors as `application/problem+json` with `code` and `traceId`.
 - Contract: `src/main/resources/static/openapi/ms-transfer-limits.yaml` (generated code goes to `target/`).
+- Test UI: `frontend/` (React + Vite, JavaScript, Tailwind, **Axios only - never `fetch`**); all
+  HTTP calls live in `frontend/src/api/limitsApi.js`. Not part of the quality gate (no frontend tests).
 - Schema: `src/main/resources/db/migration`. Demo data (compose only): `src/main/resources/db/seed`.
 
 ## Rules (non-negotiable)

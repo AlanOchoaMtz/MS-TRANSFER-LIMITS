@@ -7,9 +7,12 @@ description: Start MS-TRANSFER-LIMITS locally with Docker (app + PostgreSQL + Ja
 
 ## Start
 ```bash
-docker compose up --build -d
-docker compose ps        # wait for app "(healthy)"
+./start.sh --no-browser   # checks Docker, builds, waits until healthy, prints URLs
+# Windows: powershell -ExecutionPolicy Bypass -File .\start.ps1 -NoBrowser
+# Plain:   docker compose up --build -d && docker compose ps   (wait for app "(healthy)")
 ```
+Ports default to UI 3000, API 8080, Jaeger 16686; override with `UI_PORT`, `API_PORT`, `JAEGER_PORT`.
+- Test UI `http://localhost:3000` (React; search an account, edit limits, validate transfers)
 - API `http://localhost:8080` - Swagger UI `/swagger-ui.html` - contract `/openapi/ms-transfer-limits.yaml`
 - Jaeger UI `http://localhost:16686` (service `ms-transfer-limits`)
 - Demo data comes from `src/main/resources/db/seed` (enabled only in compose). The table of

@@ -1,6 +1,8 @@
-# One command runs everything: docker compose up --build
+# One command runs everything: docker compose up --build   (or ./start.sh, .\start.ps1)
+#   Test UI http://localhost:3000   (React, calls the API through nginx)
 #   API     http://localhost:8080   (contract: /openapi/ms-transfer-limits.yaml)
 #   Traces  http://localhost:16686  (Jaeger UI, service "ms-transfer-limits")
+# Host ports can be changed with UI_PORT, API_PORT, JAEGER_PORT (see .env.example).
 # Credentials are for local use only.
 name: ms-transfer-limits
 
@@ -19,12 +21,12 @@ services:
   jaeger:
     image: jaegertracing/jaeger:2.23.0
     ports:
-      - "16686:16686"
+      - "${JAEGER_PORT:-16686}:16686"
 
   app:
     build: .
     ports:
-      - "8080:8080"
+      - "${API_PORT:-8080}:8080"
     environment:
       DB_URL: jdbc:postgresql://db:5432/transfer_limits
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
@@ -35,3 +37,11 @@ services:
         condition: service_healthy
       jaeger:
         condition: service_started
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "${UI_PORT:-3000}:8080"
+    depends_on:
+      app:
+        condition: service_healthy

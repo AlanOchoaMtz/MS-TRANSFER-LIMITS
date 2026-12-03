@@ -1,5 +1,7 @@
 # Build
 target/
+frontend/node_modules/
+frontend/dist/
 !.mvn/wrapper/maven-wrapper.jar
 
 # IDE
