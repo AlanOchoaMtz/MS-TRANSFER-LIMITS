@@ -44,7 +44,7 @@ MS-TRANSFER-LIMITS is running
   Swagger UI  $api/swagger-ui.html
   Health      $api/actuator/health
   Traces      $jaeger
-Logs: docker compose logs -f     Stop: docker compose down
+Logs: docker compose logs -f     Stop: ./stop.sh
 EOF
 
 [ "${1:-}" = "--no-browser" ] && exit 0

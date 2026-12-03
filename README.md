@@ -40,7 +40,8 @@ UI_PORT=3100 API_PORT=8180 JAEGER_PORT=16786 ./start.sh           # macOS / Linu
 $env:UI_PORT=3100; powershell -ExecutionPolicy Bypass -File .\start.ps1   # Windows
 ```
 
-**Stop:** `docker compose down` (the next start recreates the database with fresh demo data).
+**Stop:** `./stop.sh` (macOS / Linux / Git Bash) or `docker compose down` (any OS). The next start
+recreates the database with fresh demo data.
 
 | Problem | Fix |
 |---|---|
