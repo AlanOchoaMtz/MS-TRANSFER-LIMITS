@@ -56,6 +56,6 @@ Write-Host "  Test UI     $ui"
 Write-Host "  Swagger UI  $api/swagger-ui.html"
 Write-Host "  Health      $api/actuator/health"
 Write-Host "  Traces      $jaeger"
-Write-Host 'Logs: docker compose logs -f     Stop: docker compose down'
+Write-Host 'Logs: docker compose logs -f     Stop: powershell -ExecutionPolicy Bypass -File .\stop.ps1'
 
 if (-not $NoBrowser) { Start-Process $ui }

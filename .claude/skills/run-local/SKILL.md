@@ -45,4 +45,4 @@ curl -s $B/CONC1/limits     # consumedToday 10000.00, remainingToday 0.00
 from an error response in the Jaeger UI.
 
 ## Logs and stop
-`docker compose logs -f app` - stop with `./stop.sh` (or `docker compose down`).
+`docker compose logs -f app` - stop with `./stop.sh`, `.\stop.ps1` on Windows (or `docker compose down`).
