@@ -1,5 +1,28 @@
 # MS-TRANSFER-LIMITS
 
+## Fast run
+
+Requires **Git** and **Docker Desktop** (running). In PowerShell:
+
+```powershell
+git clone https://github.com/AlanOchoaMtz/MS-TRANSFER-LIMITS.git
+cd MS-TRANSFER-LIMITS
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+This builds and starts everything, then opens the test UI at http://localhost:3000
+(API: http://localhost:8080/swagger-ui.html, traces: http://localhost:16686).
+
+To stop everything:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\stop.ps1
+```
+
+macOS / Linux: `./start.sh` and `./stop.sh`. More options in [Quick start](#quick-start).
+
+---
+
 Microservice that decides whether a transfer can be made within an account's limits and records
 the daily consumption. Each account has, **per channel** (`MOBILE_APP`, `WEB`, `BRANCH`), a
 **per-operation limit** and a **daily limit**. A transfer is approved only if it exceeds neither;
